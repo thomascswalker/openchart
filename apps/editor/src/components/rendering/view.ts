@@ -7,7 +7,7 @@ export enum ViewType {
   Grid,
 }
 
-export class View {
+export class View implements Disposable {
   private static nextId = 1;
 
   private readonly id: number;
@@ -21,6 +21,7 @@ export class View {
   constructor(viewType: ViewType = ViewType.Lane) {
     this.id = View.nextId++;
     this.world = useWorld();
+    this.world.addScene(this.id);
     this.viewType = viewType;
     this.isPerspective = viewType === ViewType.Lane;
     this.perspectiveCamera = new PerspectiveCamera(
@@ -40,6 +41,14 @@ export class View {
     this.renderer = new WebGLRenderer();
   }
 
+  [Symbol.dispose]() {
+    const scene = this.world.getScene(this.id);
+    if (scene) {
+      this.world.getScenes().delete(this.id);
+    }
+    this.renderer.dispose();
+  }
+
   clone(): View {
     const clonedView = new View(this.viewType);
     clonedView.isPerspective = this.isPerspective;
@@ -50,8 +59,12 @@ export class View {
   }
 
   render() {
+    const scene = this.world.getScene(this.id);
+    if (!scene) {
+      return;
+    }
     this.renderer.render(
-      this.world.getScene(),
+      scene,
       this.isPerspective ? this.perspectiveCamera : this.orthoCamera,
     );
   }

@@ -1,16 +1,26 @@
 import { Clock, Scene } from 'three';
 
 export class World {
-  protected scene: Scene;
+  protected scenes: Map<number, Scene>;
   protected clock: Clock;
 
   constructor() {
-    this.scene = new Scene();
     this.clock = new Clock();
+    this.scenes = new Map();
   }
 
-  getScene(): Scene {
-    return this.scene;
+  getScene(id: number): Scene | undefined {
+    return this.scenes.get(id);
+  }
+
+  getScenes(): Map<number, Scene> {
+    return this.scenes;
+  }
+
+  addScene(id: number): void {
+    if (!this.scenes.has(id)) {
+      this.scenes.set(id, new Scene());
+    }
   }
 
   getClock(): Clock {
