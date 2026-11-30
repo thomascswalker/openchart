@@ -1,3 +1,4 @@
+import { Midi, MidiTrack } from '@openchart/midi';
 import { OrthographicCamera, PerspectiveCamera, WebGLRenderer } from 'three';
 
 import { World, useWorld } from './world';
@@ -17,11 +18,18 @@ export class View implements Disposable {
   protected isPerspective: boolean;
   protected perspectiveCamera: PerspectiveCamera;
   protected orthoCamera: OrthographicCamera;
+  protected midi: Midi | null;
+  protected trackId: string | null;
 
-  constructor(viewType: ViewType = ViewType.Lane) {
+  constructor(
+    viewType: ViewType = ViewType.Lane,
+    midi?: Midi,
+    trackId?: string,
+  ) {
     this.id = View.nextId++;
     this.world = useWorld();
     this.world.addScene(this.id);
+
     this.viewType = viewType;
     this.isPerspective = viewType === ViewType.Lane;
     this.perspectiveCamera = new PerspectiveCamera(
@@ -39,6 +47,9 @@ export class View implements Disposable {
       1000,
     );
     this.renderer = new WebGLRenderer();
+
+    this.midi = midi ?? null;
+    this.trackId = trackId ?? null;
   }
 
   [Symbol.dispose]() {
@@ -50,7 +61,11 @@ export class View implements Disposable {
   }
 
   clone(): View {
-    const clonedView = new View(this.viewType);
+    const clonedView = new View(
+      this.viewType,
+      this.midi ?? undefined,
+      this.trackId ?? undefined,
+    );
     clonedView.isPerspective = this.isPerspective;
     clonedView.perspectiveCamera = this.perspectiveCamera.clone();
     clonedView.orthoCamera = this.orthoCamera.clone();
@@ -106,6 +121,26 @@ export class View implements Disposable {
   togglePerspective() {
     this.isPerspective = !this.isPerspective;
   }
+
+  getTrack(): MidiTrack | undefined {
+    if (!this.midi || !this.trackId) {
+      return undefined;
+    }
+    return this.midi.getTrack(this.trackId);
+  }
+
+  getTrackId(): string | null {
+    return this.trackId;
+  }
+
+  setMidi(midi: Midi | null) {
+    this.midi = midi ?? null;
+  }
+
+  setTrackId(trackId: string | null) {
+    this.trackId = trackId ?? null;
+  }
 }
 
-export const getDefaultView = () => new View(ViewType.Grid);
+export const getDefaultView = (midi?: Midi, trackId?: string) =>
+  new View(ViewType.Grid, midi, trackId);

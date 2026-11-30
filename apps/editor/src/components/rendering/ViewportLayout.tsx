@@ -1,7 +1,12 @@
 import { Section } from '@openchart/core';
 
+import {
+  type IViewManagerService,
+  type ViewManagerSnapshot,
+  useService,
+  useSnapshot,
+} from '../../platform';
 import { Viewport } from './Viewport';
-import { useViewManager } from './viewManager';
 
 export const getViewportGridStyle = (viewCount: number) => ({
   gridTemplateColumns: `repeat(${viewCount === 1 ? 1 : 2}, minmax(0, 1fr))`,
@@ -42,8 +47,8 @@ export const getViewportBorders = (viewCount: number, index: number) => {
  * Root container for viewports within the editor.
  */
 export const ViewportLayout = () => {
-  const { snapshot, viewManager } = useViewManager();
-  const views = snapshot.views;
+  const viewManager = useService<IViewManagerService>('view-manager');
+  const { views } = useSnapshot<ViewManagerSnapshot>('view-manager');
   const viewCount = views.length;
   const gridStyle = getViewportGridStyle(viewCount);
 

@@ -3,7 +3,7 @@ import { type CSSProperties, useEffect, useRef } from 'react';
 import { Button, Section, Text } from '@openchart/core';
 import { RemoveIcon, SplitIcon } from '@openchart/core';
 
-import { View, ViewType } from './view';
+import { View, ViewType } from '../../platform';
 
 const BUTTON_SIZE = '20px';
 
@@ -21,6 +21,60 @@ interface ViewportProps {
   onSplit: () => void;
   onClose: () => void;
 }
+
+interface ViewportHeaderProps {
+  title: string;
+  onSplit: () => void;
+  onClose: () => void;
+  canSplit: boolean;
+  canClose: boolean;
+}
+
+const ViewportHeader = ({
+  title,
+  onSplit,
+  onClose,
+  canSplit,
+  canClose,
+}: ViewportHeaderProps) => {
+  return (
+    <Section
+      flexDirection="row"
+      flex="0 0 auto"
+      justifyContent="space-between"
+      minHeight={0}
+      backgroundColor="var(--primary-darker)"
+      padding="4px"
+      gap="4px"
+    >
+      <Text textAlign="left" flex="1 1 auto">
+        {title}
+      </Text>
+      <Button
+        onClick={onSplit}
+        icon={<SplitIcon />}
+        disabled={!canSplit}
+        flat
+        padding="2px"
+        minWidth={BUTTON_SIZE}
+        minHeight={BUTTON_SIZE}
+        maxWidth={BUTTON_SIZE}
+        maxHeight={BUTTON_SIZE}
+      />
+      <Button
+        onClick={onClose}
+        icon={<RemoveIcon />}
+        disabled={!canClose}
+        flat
+        padding="2px"
+        minWidth={BUTTON_SIZE}
+        minHeight={BUTTON_SIZE}
+        maxWidth={BUTTON_SIZE}
+        maxHeight={BUTTON_SIZE}
+      />
+    </Section>
+  );
+};
 
 /**
  * Renders a single viewport for the given view.
@@ -93,41 +147,13 @@ export const Viewport = ({
       }}
     >
       <Section padding="0" gap="0" width="100%" height="100%">
-        <Section
-          flexDirection="row"
-          flex="0 0 auto"
-          justifyContent="space-between"
-          minHeight={0}
-          backgroundColor="var(--primary-darker)"
-          padding="4px"
-          gap="4px"
-        >
-          <Text textAlign="left" flex="1 1 auto">
-            {viewportName}
-          </Text>
-          <Button
-            onClick={onSplit}
-            icon={<SplitIcon />}
-            disabled={!canSplit}
-            flat
-            padding="2px"
-            minWidth={BUTTON_SIZE}
-            minHeight={BUTTON_SIZE}
-            maxWidth={BUTTON_SIZE}
-            maxHeight={BUTTON_SIZE}
-          />
-          <Button
-            onClick={onClose}
-            icon={<RemoveIcon />}
-            disabled={!canClose}
-            flat
-            padding="2px"
-            minWidth={BUTTON_SIZE}
-            minHeight={BUTTON_SIZE}
-            maxWidth={BUTTON_SIZE}
-            maxHeight={BUTTON_SIZE}
-          />
-        </Section>
+        <ViewportHeader
+          title={viewportName}
+          onSplit={onSplit}
+          onClose={onClose}
+          canSplit={canSplit}
+          canClose={canClose}
+        />
         <div
           ref={containerRef}
           style={{

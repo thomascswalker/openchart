@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./viewManager', () => ({ useViewManager: () => ({}) }));
-vi.mock('./view', () => ({
-  ViewType: { Lane: 0, Grid: 1 },
-}));
+import { getViewportBorders, getViewportGridStyle } from '../ViewportLayout';
 
-import { getViewportBorders, getViewportGridStyle } from './ViewportLayout';
+vi.mock('../../platform', () => ({
+  useService: () => ({
+    getViewCount: () => 1,
+    splitView: vi.fn(),
+    removeView: vi.fn(),
+  }),
+  useSnapshot: () => ({ views: [] }),
+}));
 
 describe('ViewportLayout grid', () => {
   it('uses one column for one viewport', () => {

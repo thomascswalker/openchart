@@ -16,3 +16,4 @@ export { EditorClipboardService } from './editor/clipboard';
 export { EditingService } from './editor/editing';
 export { EditorStateService } from './editor/state';
 export { ViewportService } from './editor/viewports';
+export * from './viewManager';
