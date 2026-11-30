@@ -17,7 +17,9 @@ export abstract class StatefulService<T> extends Service {
   }
 
   /** Retrieve the current snapshot of the service's state. */
-  public readonly getSnapshot = (): T => this._snapshot;
+  public getSnapshot(): T {
+    return { ...this._snapshot };
+  }
 
   public static defaultSnapshot(): unknown {
     return {};
