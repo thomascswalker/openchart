@@ -6,9 +6,15 @@ export abstract class StatefulService<T> extends Service {
 
   constructor() {
     super();
-    this._snapshot = (
-      this.constructor as typeof StatefulService
-    ).defaultSnapshot() as T;
+    const ctor = this.constructor as typeof StatefulService & {
+      defaultSnapshot?: () => unknown;
+    };
+    const instance = this as StatefulService<T> & {
+      defaultSnapshot?: () => unknown;
+    };
+    this._snapshot = (instance.defaultSnapshot?.() ??
+      ctor.defaultSnapshot?.() ??
+      StatefulService.defaultSnapshot()) as T;
   }
 
   /** Set the current snapshot of the service's state. */
@@ -17,9 +23,9 @@ export abstract class StatefulService<T> extends Service {
   }
 
   /** Retrieve the current snapshot of the service's state. */
-  public getSnapshot(): T {
-    return { ...this._snapshot };
-  }
+  public readonly getSnapshot = (): T => {
+    return this._snapshot;
+  };
 
   public static defaultSnapshot(): unknown {
     return {};
