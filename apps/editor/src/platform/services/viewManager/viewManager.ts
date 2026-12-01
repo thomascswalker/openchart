@@ -1,7 +1,9 @@
 import { IProjectService } from '../project';
 import { createDecorator } from '../service';
 import { StatefulService } from '../statefulService';
-import { View, ViewType, getDefaultView } from './view';
+import { GridView } from './grid/view';
+import { LaneView } from './lane/view';
+import { View, ViewType } from './view';
 
 const MAX_VIEW_COUNT = 4;
 
@@ -28,7 +30,7 @@ export class ViewManagerService extends StatefulService<ViewManagerSnapshot> {
   public override reset(): void {
     const midi = this.projectService.data;
     const firstTrack = midi.tracks.at(0);
-    this.views = [getDefaultView(midi, firstTrack?.name)];
+    this.views = [new GridView(midi, firstTrack?.name)];
     this.publish();
   }
 
@@ -40,13 +42,26 @@ export class ViewManagerService extends StatefulService<ViewManagerSnapshot> {
     return this.views;
   }
 
-  public addView(type: ViewType): View | undefined {
+  public addView(target: HTMLDivElement, type: ViewType): View | undefined {
     if (this.views.length >= MAX_VIEW_COUNT) {
       return undefined;
     }
     const midi = this.projectService.data;
     const firstTrack = midi.tracks.at(0);
-    const view = new View(type, midi, firstTrack?.name);
+
+    let view: View;
+    switch (type) {
+      case ViewType.Grid: {
+        view = new GridView(target, midi, firstTrack?.name);
+        break;
+      }
+      case ViewType.Lane: {
+        view = new LaneView(target, midi, firstTrack?.name);
+        break;
+      }
+      default:
+        throw new Error(`Unsupported view type: ${type}`);
+    }
     this.views.push(view);
     this.publish();
     return view;

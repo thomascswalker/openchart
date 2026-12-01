@@ -1,5 +1,7 @@
+import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import { GridView } from '../grid/view';
 import { ViewType } from '../view';
 import { makeViewManagerService } from './utils';
 
@@ -36,5 +38,58 @@ describe('ViewManagerService', () => {
     expect(service.getSnapshot().views).toHaveLength(4);
     expect(service.addView(ViewType.Grid)).toBeUndefined();
     expect(service.splitView(0)).toBeUndefined();
+  });
+
+  it('keeps independent vertical pan state for cloned grid views', () => {
+    const service = makeViewManagerService();
+    const original = service.getViews()[0] as GridView;
+    original.setOffset(120);
+
+    const cloned = service.splitView(0) as GridView;
+    expect(cloned.getVerticalPan()).toBe(120);
+
+    cloned.setOffset(-80);
+    expect(original.getVerticalPan()).toBe(120);
+    expect(cloned.getVerticalPan()).toBe(-80);
+  });
+
+  it('does not add duplicate key groups on repeated grid resize', () => {
+    const view = new GridView();
+    view.onResize(640, 480);
+    view.onResize(640, 480);
+
+    const scene = (view as unknown as { scene: THREE.Scene }).scene;
+    const keyGroups = scene.children.filter((child) => child.type === 'Group');
+
+    expect(keyGroups).toHaveLength(1);
+  });
+
+  it('duplicates grid scene background and key groups for cloned viewports', () => {
+    const service = makeViewManagerService();
+    const original = service.getViews()[0] as GridView;
+    const cloned = service.splitView(0) as GridView;
+
+    const originalScene = (original as unknown as { scene: THREE.Scene }).scene;
+    const clonedScene = (cloned as unknown as { scene: THREE.Scene }).scene;
+
+    expect(originalScene.background).toBeInstanceOf(THREE.Color);
+    expect(clonedScene.background).toBeInstanceOf(THREE.Color);
+    expect(originalScene.background).not.toBe(clonedScene.background);
+    expect((originalScene.background as THREE.Color).getHexString()).toBe(
+      '1c1c1c',
+    );
+    expect((clonedScene.background as THREE.Color).getHexString()).toBe(
+      '1c1c1c',
+    );
+
+    const originalKeyGroups = originalScene.children.filter(
+      (child) => child.type === 'Group',
+    );
+    const clonedKeyGroups = clonedScene.children.filter(
+      (child) => child.type === 'Group',
+    );
+    expect(originalKeyGroups).toHaveLength(1);
+    expect(clonedKeyGroups).toHaveLength(1);
+    expect(clonedKeyGroups[0]).not.toBe(originalKeyGroups[0]);
   });
 });

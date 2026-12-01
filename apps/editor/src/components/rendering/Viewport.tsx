@@ -111,13 +111,13 @@ export const Viewport = ({
     let animationFrameId: number;
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
-      view.render();
+      view.onRender();
     };
     animate();
 
     // Resize
     const handleResize = () =>
-      view.resize(container.clientWidth, container.clientHeight);
+      view.onResize(container.clientWidth, container.clientHeight);
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
     window.addEventListener('resize', handleResize);

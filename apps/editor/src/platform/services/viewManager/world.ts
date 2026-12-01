@@ -17,10 +17,11 @@ export class World {
     return this.scenes;
   }
 
-  addScene(id: number): void {
+  addScene(id: number): Scene {
     if (!this.scenes.has(id)) {
       this.scenes.set(id, new Scene());
     }
+    return this.scenes.get(id)!;
   }
 
   getClock(): Clock {

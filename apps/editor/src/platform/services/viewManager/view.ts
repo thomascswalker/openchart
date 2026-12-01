@@ -1,6 +1,12 @@
 import { Midi, MidiTrack } from '@openchart/midi';
-import { OrthographicCamera, PerspectiveCamera, WebGLRenderer } from 'three';
+import {
+  OrthographicCamera,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+} from 'three';
 
+import { ViewInput } from './input';
 import { World, useWorld } from './world';
 
 export enum ViewType {
@@ -8,48 +14,62 @@ export enum ViewType {
   Grid,
 }
 
-export class View implements Disposable {
+export abstract class View implements Disposable {
   private static nextId = 1;
 
   private readonly id: number;
   protected world: World;
-  protected renderer: WebGLRenderer;
+  protected renderer: WebGLRenderer | null;
+  protected scene: Scene;
   protected viewType: ViewType;
   protected isPerspective: boolean;
   protected perspectiveCamera: PerspectiveCamera;
   protected orthoCamera: OrthographicCamera;
+
   protected midi: Midi | null;
   protected trackId: string | null;
 
+  private target: HTMLDivElement;
+  protected input: ViewInput;
+
   constructor(
+    target: HTMLDivElement,
     viewType: ViewType = ViewType.Lane,
     midi?: Midi,
     trackId?: string,
   ) {
     this.id = View.nextId++;
     this.world = useWorld();
-    this.world.addScene(this.id);
+    this.scene = this.world.addScene(this.id);
 
     this.viewType = viewType;
     this.isPerspective = viewType === ViewType.Lane;
+    const viewportWidth =
+      typeof window === 'undefined' ? 800 : window.innerWidth;
+    const viewportHeight =
+      typeof window === 'undefined' ? 600 : window.innerHeight;
     this.perspectiveCamera = new PerspectiveCamera(
       75,
-      window.innerWidth / window.innerHeight,
+      viewportWidth / viewportHeight,
       0.1,
       1000,
     );
     this.orthoCamera = new OrthographicCamera(
-      window.innerWidth / -2,
-      window.innerWidth / 2,
-      window.innerHeight / 2,
-      window.innerHeight / -2,
-      0.1,
-      1000,
+      -viewportWidth / 2,
+      viewportWidth / 2,
+      viewportHeight / 2,
+      -viewportHeight / 2,
+      0,
+      10,
     );
-    this.renderer = new WebGLRenderer();
+    this.renderer =
+      typeof document === 'undefined' ? null : new WebGLRenderer();
 
     this.midi = midi ?? null;
     this.trackId = trackId ?? null;
+
+    this.target = target;
+    this.input = new ViewInput(this.target);
   }
 
   [Symbol.dispose]() {
@@ -57,34 +77,37 @@ export class View implements Disposable {
     if (scene) {
       this.world.getScenes().delete(this.id);
     }
-    this.renderer.dispose();
+    this.renderer?.dispose();
   }
 
   clone(): View {
-    const clonedView = new View(
-      this.viewType,
-      this.midi ?? undefined,
-      this.trackId ?? undefined,
-    );
+    const clonedView = Object.create(
+      Object.getPrototypeOf(this),
+      Object.getOwnPropertyDescriptors(this),
+    ) as View;
+    const clonedIdentity = clonedView as unknown as { id: number };
+    clonedIdentity.id = View.nextId++;
     clonedView.isPerspective = this.isPerspective;
     clonedView.perspectiveCamera = this.perspectiveCamera.clone();
     clonedView.orthoCamera = this.orthoCamera.clone();
-    clonedView.renderer = new WebGLRenderer();
+    clonedView.scene = clonedView.world.addScene(clonedIdentity.id);
+    clonedView.renderer =
+      typeof document === 'undefined' ? null : new WebGLRenderer();
     return clonedView;
   }
 
-  render() {
-    const scene = this.world.getScene(this.id);
-    if (!scene) {
-      return;
+  abstract onUpdate(): void;
+
+  onRender() {
+    if (this.renderer) {
+      this.renderer.render(
+        this.scene,
+        this.isPerspective ? this.perspectiveCamera : this.orthoCamera,
+      );
     }
-    this.renderer.render(
-      scene,
-      this.isPerspective ? this.perspectiveCamera : this.orthoCamera,
-    );
   }
 
-  resize(width: number, height: number) {
+  onResize(width: number, height: number) {
     if (this.isPerspective) {
       this.perspectiveCamera.aspect = width / height;
       this.perspectiveCamera.updateProjectionMatrix();
@@ -95,7 +118,7 @@ export class View implements Disposable {
       this.orthoCamera.bottom = height / -2;
       this.orthoCamera.updateProjectionMatrix();
     }
-    this.renderer.setSize(width, height);
+    this.renderer?.setSize(width, height);
   }
 
   getType(): ViewType {
@@ -107,6 +130,9 @@ export class View implements Disposable {
   }
 
   getRenderer(): WebGLRenderer {
+    if (!this.renderer) {
+      throw new Error('Renderer is unavailable outside a browser environment.');
+    }
     return this.renderer;
   }
 
@@ -140,7 +166,11 @@ export class View implements Disposable {
   setTrackId(trackId: string | null) {
     this.trackId = trackId ?? null;
   }
-}
 
-export const getDefaultView = (midi?: Midi, trackId?: string) =>
-  new View(ViewType.Grid, midi, trackId);
+  setTarget(newTarget: HTMLDivElement) {
+    this.target = newTarget;
+    this.input = new ViewInput(this.target);
+  }
+
+  abstract getInput(): ViewInput;
+}
