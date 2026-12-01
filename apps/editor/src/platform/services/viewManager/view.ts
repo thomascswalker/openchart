@@ -29,11 +29,9 @@ export abstract class View implements Disposable {
   protected midi: Midi | null;
   protected trackId: string | null;
 
-  private target: HTMLDivElement;
   protected input: ViewInput;
 
   constructor(
-    target: HTMLDivElement,
     viewType: ViewType = ViewType.Lane,
     midi?: Midi,
     trackId?: string,
@@ -68,11 +66,18 @@ export abstract class View implements Disposable {
     this.midi = midi ?? null;
     this.trackId = trackId ?? null;
 
-    this.target = target;
-    this.input = new ViewInput(this.target);
+    this.input = new ViewInput();
+    this.input.bind('click', (e) => this.onClick(e as MouseEvent));
+    this.input.bind('mousedown', (e) => this.onMouseDown(e as MouseEvent));
+    this.input.bind('mousemove', (e) => this.onMouseMove(e as MouseEvent));
+    this.input.bind('mouseup', (e) => this.onMouseUp(e as MouseEvent));
+    this.input.bind('dblclick', (e) => this.onDoubleClick(e as MouseEvent));
+    this.input.bind('mousewheel', (e) => this.onWheel(e as WheelEvent));
   }
 
   [Symbol.dispose]() {
+    this.detachTarget();
+    this.input[Symbol.dispose]();
     const scene = this.world.getScene(this.id);
     if (scene) {
       this.world.getScenes().delete(this.id);
@@ -80,21 +85,7 @@ export abstract class View implements Disposable {
     this.renderer?.dispose();
   }
 
-  clone(): View {
-    const clonedView = Object.create(
-      Object.getPrototypeOf(this),
-      Object.getOwnPropertyDescriptors(this),
-    ) as View;
-    const clonedIdentity = clonedView as unknown as { id: number };
-    clonedIdentity.id = View.nextId++;
-    clonedView.isPerspective = this.isPerspective;
-    clonedView.perspectiveCamera = this.perspectiveCamera.clone();
-    clonedView.orthoCamera = this.orthoCamera.clone();
-    clonedView.scene = clonedView.world.addScene(clonedIdentity.id);
-    clonedView.renderer =
-      typeof document === 'undefined' ? null : new WebGLRenderer();
-    return clonedView;
-  }
+  abstract clone(): View;
 
   abstract onUpdate(): void;
 
@@ -119,6 +110,25 @@ export abstract class View implements Disposable {
       this.orthoCamera.updateProjectionMatrix();
     }
     this.renderer?.setSize(width, height);
+  }
+
+  protected onClick(event: MouseEvent): void {
+    void event;
+  }
+  protected onMouseDown(event: MouseEvent): void {
+    void event;
+  }
+  protected onMouseMove(event: MouseEvent): void {
+    void event;
+  }
+  protected onMouseUp(event: MouseEvent): void {
+    void event;
+  }
+  protected onDoubleClick(event: MouseEvent): void {
+    void event;
+  }
+  protected onWheel(event: WheelEvent): void {
+    void event;
   }
 
   getType(): ViewType {
@@ -167,10 +177,19 @@ export abstract class View implements Disposable {
     this.trackId = trackId ?? null;
   }
 
-  setTarget(newTarget: HTMLDivElement) {
-    this.target = newTarget;
-    this.input = new ViewInput(this.target);
+  attachTarget(target: HTMLDivElement): void {
+    this.input.setTarget(target);
   }
 
-  abstract getInput(): ViewInput;
+  detachTarget(): void {
+    this.input.setTarget(null);
+  }
+
+  setTarget(newTarget: HTMLDivElement | null): void {
+    this.input.setTarget(newTarget);
+  }
+
+  getInput(): ViewInput {
+    return this.input;
+  }
 }

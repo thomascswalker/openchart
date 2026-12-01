@@ -106,6 +106,7 @@ export const Viewport = ({
     // Append the renderer's DOM element to the container and set its size
     container.appendChild(renderer.domElement);
     renderer.setSize(container.clientWidth, container.clientHeight);
+    view.attachTarget(container);
 
     // Animation loop
     let animationFrameId: number;
@@ -125,11 +126,12 @@ export const Viewport = ({
     // Cleanup on unmount
     return () => {
       cancelAnimationFrame(animationFrameId);
+      view.detachTarget();
       container.removeChild(renderer.domElement);
       resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);
     };
-  }, []);
+  }, [view]);
 
   return (
     <div

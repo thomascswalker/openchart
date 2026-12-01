@@ -43,12 +43,14 @@ describe('ViewManagerService', () => {
   it('keeps independent vertical pan state for cloned grid views', () => {
     const service = makeViewManagerService();
     const original = service.getViews()[0] as GridView;
-    original.setOffset(120);
+    original.setOffsetY(120);
 
     const cloned = service.splitView(0) as GridView;
     expect(cloned.getVerticalPan()).toBe(120);
+    expect(cloned.getInput()).not.toBe(original.getInput());
+    expect(cloned.getId()).not.toBe(original.getId());
 
-    cloned.setOffset(-80);
+    cloned.setOffsetY(-80);
     expect(original.getVerticalPan()).toBe(120);
     expect(cloned.getVerticalPan()).toBe(-80);
   });

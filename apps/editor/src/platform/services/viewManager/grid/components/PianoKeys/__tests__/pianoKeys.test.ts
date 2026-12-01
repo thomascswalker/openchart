@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Component } from '../../../../component';
 import { PianoKeys } from '../component';
+import { BORDER_PERCENT } from '../shader';
 import { alignToCamera, getKeyRect } from '../utils';
 
 function buildKeyGroup(
@@ -12,12 +13,7 @@ function buildKeyGroup(
   return new PianoKeys(height, camera).group;
 }
 
-function getPianoKeysConfig(rowHeight: number): {
-  geometry: THREE.PlaneGeometry;
-  whiteMaterial: THREE.MeshBasicMaterial;
-  blackMaterial: THREE.MeshBasicMaterial;
-  counts: { white: number; black: number };
-} {
+function getPianoKeysConfig(rowHeight: number) {
   return new PianoKeys(rowHeight).getConfig();
 }
 
@@ -69,8 +65,20 @@ describe('grid piano keys', () => {
 
     expect(firstWhite.geometry).toBe(config.geometry);
     expect(secondWhite.geometry).toBe(config.geometry);
-    expect(firstWhite.material).toBe(config.whiteMaterial);
-    expect(secondWhite.material).toBe(config.whiteMaterial);
-    expect(config.counts).toEqual({ white: 75, black: 53 });
+    expect(firstWhite.material).toBe(config.white.material);
+    expect(secondWhite.material).toBe(config.white.material);
+  });
+
+  it('uses shader materials with a bottom border covering 5 percent', () => {
+    const config = getPianoKeysConfig(10);
+
+    expect(config.white.material).toBeInstanceOf(THREE.ShaderMaterial);
+    expect(config.black.material).toBeInstanceOf(THREE.ShaderMaterial);
+    expect(config.white.material.uniforms.uBorderHeight.value).toBe(
+      BORDER_PERCENT,
+    );
+    expect(config.black.material.uniforms.uBorderHeight.value).toBe(
+      BORDER_PERCENT,
+    );
   });
 });

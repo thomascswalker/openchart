@@ -28,6 +28,9 @@ export class ViewManagerService extends StatefulService<ViewManagerSnapshot> {
   }
 
   public override reset(): void {
+    for (const view of this.views ?? []) {
+      view[Symbol.dispose]();
+    }
     const midi = this.projectService.data;
     const firstTrack = midi.tracks.at(0);
     this.views = [new GridView(midi, firstTrack?.name)];
@@ -42,7 +45,7 @@ export class ViewManagerService extends StatefulService<ViewManagerSnapshot> {
     return this.views;
   }
 
-  public addView(target: HTMLDivElement, type: ViewType): View | undefined {
+  public addView(type: ViewType): View | undefined {
     if (this.views.length >= MAX_VIEW_COUNT) {
       return undefined;
     }
@@ -52,11 +55,11 @@ export class ViewManagerService extends StatefulService<ViewManagerSnapshot> {
     let view: View;
     switch (type) {
       case ViewType.Grid: {
-        view = new GridView(target, midi, firstTrack?.name);
+        view = new GridView(midi, firstTrack?.name);
         break;
       }
       case ViewType.Lane: {
-        view = new LaneView(target, midi, firstTrack?.name);
+        view = new LaneView(midi, firstTrack?.name);
         break;
       }
       default:
@@ -71,7 +74,8 @@ export class ViewManagerService extends StatefulService<ViewManagerSnapshot> {
     if (index < 0 || index >= this.views.length || this.views.length <= 1) {
       return;
     }
-    this.views.splice(index, 1);
+    const [removed] = this.views.splice(index, 1);
+    removed?.[Symbol.dispose]();
     this.publish();
   }
 

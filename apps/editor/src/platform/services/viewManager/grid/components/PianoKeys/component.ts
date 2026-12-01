@@ -1,14 +1,12 @@
 import * as THREE from 'three';
 
 import { Component } from '../../../component';
+import { createShader } from './shader';
 import { alignToCamera, getKeyRect } from './utils';
 
-class KeyConfig {
-  constructor(
-    readonly geometry: THREE.PlaneGeometry,
-    readonly material: THREE.MeshBasicMaterial,
-    readonly color: THREE.Color,
-  ) {}
+interface KeyConfig {
+  readonly geometry: THREE.PlaneGeometry;
+  readonly material: THREE.ShaderMaterial;
 }
 
 export interface PianoKeyConfig {
@@ -17,7 +15,6 @@ export interface PianoKeyConfig {
   black: KeyConfig;
   whiteMatrices: THREE.Matrix4[];
   blackMatrices: THREE.Matrix4[];
-  counts: { white: number; black: number };
 }
 
 export class PianoKeys extends Component {
@@ -49,31 +46,23 @@ export class PianoKeys extends Component {
     const whiteInstance = new THREE.InstancedMesh(
       config.geometry,
       config.white.material,
-      config.counts.white,
+      config.whiteMatrices.length,
     );
     const blackInstance = new THREE.InstancedMesh(
       config.geometry,
       config.black.material,
-      config.counts.black,
+      config.blackMatrices.length,
     );
 
     config.whiteMatrices.forEach((matrix, index) => {
       whiteInstance.setMatrixAt(index, matrix);
-      whiteInstance.setColorAt(index, config.white.color);
     });
     config.blackMatrices.forEach((matrix, index) => {
       blackInstance.setMatrixAt(index, matrix);
-      blackInstance.setColorAt(index, config.black.color);
     });
 
     whiteInstance.instanceMatrix.needsUpdate = true;
-    if (whiteInstance.instanceColor) {
-      whiteInstance.instanceColor.needsUpdate = true;
-    }
     blackInstance.instanceMatrix.needsUpdate = true;
-    if (blackInstance.instanceColor) {
-      blackInstance.instanceColor.needsUpdate = true;
-    }
 
     this.group.add(whiteInstance, blackInstance);
     this.alignToCamera(camera);
@@ -86,19 +75,9 @@ export class PianoKeys extends Component {
     }
   }
 
-  getConfig(): {
-    geometry: THREE.PlaneGeometry;
-    whiteMaterial: THREE.MeshBasicMaterial;
-    blackMaterial: THREE.MeshBasicMaterial;
-    counts: { white: number; black: number };
-  } {
+  getConfig() {
     const config = this.buildConfig();
-    return {
-      geometry: config.geometry,
-      whiteMaterial: config.white.material,
-      blackMaterial: config.black.material,
-      counts: config.counts,
-    };
+    return config;
   }
 
   override dispose(): void {
@@ -134,16 +113,14 @@ export class PianoKeys extends Component {
     }
 
     const geometry = new THREE.PlaneGeometry(1, 1);
-    const white = new KeyConfig(
+    const white: KeyConfig = {
       geometry,
-      new THREE.MeshBasicMaterial({ color: 0xffffff }),
-      new THREE.Color(0xe8e8ec),
-    );
-    const black = new KeyConfig(
+      material: createShader('#e8e8ec', '#b0b0b0'),
+    };
+    const black: KeyConfig = {
       geometry,
-      new THREE.MeshBasicMaterial({ color: 0xffffff }),
-      new THREE.Color(0x111111),
-    );
+      material: createShader('#111111', '#555555'),
+    };
     const whiteMatrices: THREE.Matrix4[] = [];
     const blackMatrices: THREE.Matrix4[] = [];
     const object = new THREE.Object3D();
@@ -169,10 +146,6 @@ export class PianoKeys extends Component {
       black,
       whiteMatrices,
       blackMatrices,
-      counts: {
-        white: whiteMatrices.length,
-        black: blackMatrices.length,
-      },
     };
     PianoKeys.configs.set(this.rowHeight, config);
     return config;

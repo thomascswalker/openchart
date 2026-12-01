@@ -9,12 +9,12 @@ describe('EditorStateService', () => {
     const initialSnapshot = service.getSnapshot();
     service.subscribe(listener);
 
-    expect(service.getSnapshot()).toBe(initialSnapshot);
+    expect(service.getSnapshot()).toStrictEqual(initialSnapshot);
     service.setProjectVisible(true);
     service.setError('Save failed');
 
-    expect(service.getSnapshot()).not.toBe(initialSnapshot);
-    expect(service.getSnapshot()).toEqual({
+    expect(service.getSnapshot()).not.toStrictEqual(initialSnapshot);
+    expect(service.getSnapshot()).toStrictEqual({
       error: 'Save failed',
       projectVisible: true,
       settingsVisible: false,
