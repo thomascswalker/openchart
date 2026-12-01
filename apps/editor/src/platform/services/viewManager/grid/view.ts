@@ -53,6 +53,8 @@ export class GridView extends View {
   }
 
   override onWheel(event: WheelEvent): void {
+    event.preventDefault();
+
     if (event.ctrlKey) {
       this.zoom *= 1 - event.deltaY * 0.001;
       this.zoom = clamp(this.zoom, 0.1, 10);

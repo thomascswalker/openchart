@@ -55,6 +55,26 @@ describe('ViewManagerService', () => {
     expect(cloned.getVerticalPan()).toBe(-80);
   });
 
+  it('dispatches wheel events from a grid canvas to GridView', () => {
+    const view = new GridView();
+    const addEventListener = vi.fn();
+    view.attachTarget({
+      addEventListener,
+      removeEventListener: vi.fn(),
+    } as unknown as HTMLDivElement);
+
+    const wheelBinding = addEventListener.mock.calls.find(
+      ([eventName]) => eventName === 'wheel',
+    );
+    expect(wheelBinding).toBeDefined();
+
+    const event = new WheelEvent('wheel', { deltaY: 25, cancelable: true });
+    (wheelBinding?.[1] as EventListener)(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(view.getVerticalPan()).toBe(25);
+  });
+
   it('does not add duplicate key groups on repeated grid resize', () => {
     const view = new GridView();
     view.onResize(640, 480);

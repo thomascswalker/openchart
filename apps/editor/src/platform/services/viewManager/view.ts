@@ -72,7 +72,7 @@ export abstract class View implements Disposable {
     this.input.bind('mousemove', (e) => this.onMouseMove(e as MouseEvent));
     this.input.bind('mouseup', (e) => this.onMouseUp(e as MouseEvent));
     this.input.bind('dblclick', (e) => this.onDoubleClick(e as MouseEvent));
-    this.input.bind('mousewheel', (e) => this.onWheel(e as WheelEvent));
+    this.input.bind('wheel', (e) => this.onWheel(e as WheelEvent));
   }
 
   [Symbol.dispose]() {

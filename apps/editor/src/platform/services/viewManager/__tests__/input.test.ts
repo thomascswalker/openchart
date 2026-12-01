@@ -13,6 +13,26 @@ function createTarget() {
 }
 
 describe('ViewInput', () => {
+  it('dispatches wheel events to external handlers', () => {
+    const input = new ViewInput();
+    const { target, addEventListener } = createTarget();
+    const handler = vi.fn();
+
+    input.bind('wheel', handler);
+    input.setTarget(target);
+
+    const wheelBinding = addEventListener.mock.calls.find(
+      ([eventName]) => eventName === 'wheel',
+    );
+    expect(wheelBinding).toBeDefined();
+
+    const event = new Event('wheel');
+    (wheelBinding?.[1] as EventListener)(event);
+
+    expect(handler).toHaveBeenCalledOnce();
+    expect(handler).toHaveBeenCalledWith(event);
+  });
+
   it('attaches and detaches listeners exactly once per target', () => {
     const input = new ViewInput();
     const { target, addEventListener, removeEventListener } = createTarget();
