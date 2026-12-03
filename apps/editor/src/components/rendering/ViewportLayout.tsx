@@ -6,6 +6,7 @@ import {
   useService,
   useSnapshot,
 } from '../../platform';
+import { Timeline } from '../editor/Timeline';
 import { Viewport } from './Viewport';
 
 export const getViewportGridStyle = (viewCount: number) => ({
@@ -91,6 +92,7 @@ export const ViewportLayout = () => {
           ))}
         </div>
       </Section>
+      <Timeline chartViews={[]} />
     </div>
   );
 };
