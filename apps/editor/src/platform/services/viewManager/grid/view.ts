@@ -19,25 +19,27 @@ export class GridView extends View {
     this.scene.background = new THREE.Color('#1c1c1c');
     this.orthoCamera.position.copy(DEFAULT_CAMERA_POSITION);
 
-    this.pianoKeys = new PianoKeys(this.keyRowHeight, this.orthoCamera);
-    if (!this.scene.children.includes(this.pianoKeys.group)) {
-      this.scene.add(this.pianoKeys.group);
-    }
+    this.pianoKeys = this.createComponent(
+      'pianoKeys',
+      PianoKeys,
+      this.keyRowHeight,
+    );
   }
 
-  override [Symbol.dispose](): void {
-    this.pianoKeys?.dispose();
-    super[Symbol.dispose]();
-  }
   get camera(): THREE.OrthographicCamera {
     return this.orthoCamera;
   }
 
-  override onUpdate(): void {}
+  override onUpdate(): void {
+    // Update camera based on current zoom and offset
+    this.camera.zoom = this.zoom;
+    this.camera.position.y = this.offset.y;
+    this.camera.updateProjectionMatrix();
+  }
 
   override onResize(width: number, height: number): void {
     super.onResize(width, height);
-    this.pianoKeys.alignToCamera(this.camera);
+    this.pianoKeys.align();
   }
 
   override clone(): View {
@@ -47,7 +49,7 @@ export class GridView extends View {
     );
     cloned.offset = new THREE.Vector2(this.offset.x, this.offset.y);
     cloned.orthoCamera.copy(this.orthoCamera);
-    cloned.pianoKeys.alignToCamera(cloned.camera);
+    cloned.pianoKeys.align();
     cloned.setOffset(cloned.offset);
     return cloned;
   }
@@ -58,8 +60,6 @@ export class GridView extends View {
     if (event.ctrlKey) {
       this.zoom *= 1 - event.deltaY * 0.001;
       this.zoom = clamp(this.zoom, 0.1, 10);
-      this.camera.zoom = this.zoom;
-      this.camera.updateProjectionMatrix();
       return;
     }
     const newY = clamp(this.offset.y + event.deltaY, 0, 500);
@@ -68,9 +68,6 @@ export class GridView extends View {
 
   setOffset(offset: THREE.Vector2): void {
     this.offset.copy(offset);
-    this.camera.position.y = this.offset.y;
-    this.camera.updateProjectionMatrix();
-    this.pianoKeys.alignToCamera(this.camera);
   }
 
   setOffsetX(x: number): void {
@@ -87,9 +84,5 @@ export class GridView extends View {
 
   getOffset(): THREE.Vector2 {
     return this.offset;
-  }
-
-  getVerticalPan(): number {
-    return this.offset.y;
   }
 }

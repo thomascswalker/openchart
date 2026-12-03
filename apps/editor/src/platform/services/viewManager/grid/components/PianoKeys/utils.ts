@@ -1,5 +1,3 @@
-import * as THREE from 'three';
-
 export const WHITE_KEY_WIDTH = 80;
 export const BLACK_KEY_WIDTH = WHITE_KEY_WIDTH * 0.6;
 export const WHITE_KEY_INDICES: Record<number, number> = {
@@ -47,11 +45,4 @@ export function getKeyRect(pitch: number, rowHeight: number) {
     height: rowHeight,
     z: 0,
   };
-}
-
-export function alignToCamera(
-  group: THREE.Group,
-  camera: THREE.OrthographicCamera,
-): void {
-  group.position.set(camera.position.x + camera.left, 0, 0);
 }

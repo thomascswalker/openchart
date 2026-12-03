@@ -1,9 +1,15 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import { Component, getComponentCamera } from '../component';
+import { PianoKeys } from '../grid/components';
 import { GridView } from '../grid/view';
 import { ViewType } from '../view';
 import { makeViewManagerService } from './utils';
+
+class AlternateComponent extends Component {
+  protected build(): void {}
+}
 
 describe('ViewManagerService', () => {
   it('publishes add, split, remove, and reset changes', () => {
@@ -46,13 +52,13 @@ describe('ViewManagerService', () => {
     original.setOffsetY(120);
 
     const cloned = service.splitView(0) as GridView;
-    expect(cloned.getVerticalPan()).toBe(120);
+    expect(cloned.getOffset().y).toBe(120);
     expect(cloned.getInput()).not.toBe(original.getInput());
     expect(cloned.getId()).not.toBe(original.getId());
 
     cloned.setOffsetY(-80);
-    expect(original.getVerticalPan()).toBe(120);
-    expect(cloned.getVerticalPan()).toBe(-80);
+    expect(original.getOffset().y).toBe(120);
+    expect(cloned.getOffset().y).toBe(-80);
   });
 
   it('dispatches wheel events from a grid canvas to GridView', () => {
@@ -68,11 +74,12 @@ describe('ViewManagerService', () => {
     );
     expect(wheelBinding).toBeDefined();
 
-    const event = new WheelEvent('wheel', { deltaY: 25, cancelable: true });
+    const event = new Event('wheel', { cancelable: true });
+    Object.defineProperty(event, 'deltaY', { value: 25 });
     (wheelBinding?.[1] as EventListener)(event);
 
     expect(event.defaultPrevented).toBe(true);
-    expect(view.getVerticalPan()).toBe(25);
+    expect(view.getOffset().y).toBe(25);
   });
 
   it('does not add duplicate key groups on repeated grid resize', () => {
@@ -84,6 +91,86 @@ describe('ViewManagerService', () => {
     const keyGroups = scene.children.filter((child) => child.type === 'Group');
 
     expect(keyGroups).toHaveLength(1);
+  });
+
+  it('registers components with their owning view and camera', () => {
+    const view = new GridView();
+    const components = (
+      view as unknown as { components: Map<string, Component> }
+    ).components;
+    const pianoKeys = components.get('pianoKeys');
+
+    expect(pianoKeys).toBeInstanceOf(PianoKeys);
+    expect(pianoKeys?.group.parent).toBe(
+      (view as unknown as { scene: THREE.Scene }).scene,
+    );
+    expect(getComponentCamera(pianoKeys!)).toBe(view.camera);
+  });
+
+  it('returns an existing component for duplicate names', () => {
+    const view = new GridView();
+    const registry = view as unknown as {
+      components: Map<string, Component>;
+      createComponent(
+        name: string,
+        ComponentConstructor: new (rowHeight: number) => PianoKeys,
+        rowHeight: number,
+      ): PianoKeys;
+    };
+    const existing = registry.components.get('pianoKeys');
+    const duplicate = registry.createComponent('pianoKeys', PianoKeys, 20);
+
+    expect(duplicate).toBe(existing);
+    expect(registry.components.size).toBe(1);
+  });
+
+  it('rejects a duplicate name for a different component type', () => {
+    const view = new GridView();
+    const registry = view as unknown as {
+      createComponent<T extends Component>(
+        name: string,
+        ComponentConstructor: new () => T,
+      ): T;
+    };
+
+    expect(() =>
+      registry.createComponent('pianoKeys', AlternateComponent),
+    ).toThrow(
+      'Component "pianoKeys" is already registered with a different type.',
+    );
+  });
+
+  it('removes and disposes registered components', () => {
+    const view = new GridView();
+    const registry = view as unknown as {
+      components: Map<string, Component>;
+      removeComponent(name: string): boolean;
+    };
+    const pianoKeys = registry.components.get('pianoKeys')!;
+    const dispose = vi.spyOn(pianoKeys, 'dispose');
+
+    expect(registry.removeComponent('pianoKeys')).toBe(true);
+    expect(registry.removeComponent('pianoKeys')).toBe(false);
+    expect(registry.components.has('pianoKeys')).toBe(false);
+    expect(pianoKeys.group.parent).toBeNull();
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(() => getComponentCamera(pianoKeys)).toThrow(
+      'Component is not owned by a view.',
+    );
+  });
+
+  it('disposes registered components with the view', () => {
+    const view = new GridView();
+    const components = (
+      view as unknown as { components: Map<string, Component> }
+    ).components;
+    const pianoKeys = components.get('pianoKeys')!;
+    const dispose = vi.spyOn(pianoKeys, 'dispose');
+
+    view[Symbol.dispose]();
+
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(components.size).toBe(0);
   });
 
   it('duplicates grid scene background and key groups for cloned viewports', () => {

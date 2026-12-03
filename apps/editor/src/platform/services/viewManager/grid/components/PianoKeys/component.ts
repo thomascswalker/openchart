@@ -1,63 +1,82 @@
 import * as THREE from 'three';
 
-import { Component } from '../../../component';
+import { Component, getComponentCamera } from '../../../component';
 import { createShader } from './shader';
-import { alignToCamera, getKeyRect } from './utils';
-
-interface KeyConfig {
-  readonly geometry: THREE.PlaneGeometry;
-  readonly material: THREE.ShaderMaterial;
-}
-
-export interface PianoKeyConfig {
-  geometry: THREE.PlaneGeometry;
-  white: KeyConfig;
-  black: KeyConfig;
-  whiteMatrices: THREE.Matrix4[];
-  blackMatrices: THREE.Matrix4[];
-}
+import { getKeyRect } from './utils';
 
 export class PianoKeys extends Component {
-  private static configs = new Map<number, PianoKeyConfig>();
+  private geometry: THREE.PlaneGeometry | null = null;
+  private whiteMaterial: THREE.ShaderMaterial | null = null;
+  private whiteMatrices: THREE.Matrix4[] = [];
+  private blackMaterial: THREE.ShaderMaterial | null = null;
+  private blackMatrices: THREE.Matrix4[] = [];
+  private _rowHeight: number;
 
-  private camera: THREE.OrthographicCamera | null;
-  private readonly rowHeight: number;
-
-  constructor(
-    rowHeight: number,
-    camera: THREE.OrthographicCamera | null = null,
-  ) {
+  constructor(rowHeight: number) {
     super();
-    this.rowHeight = rowHeight;
-    this.camera = camera;
+    this._rowHeight = rowHeight;
+  }
+
+  get rowHeight(): number {
+    return this._rowHeight;
+  }
+
+  set rowHeight(rowHeight: number) {
+    if (rowHeight === this._rowHeight) {
+      return;
+    }
+
+    this._rowHeight = rowHeight;
     this.build();
   }
 
   clone(): PianoKeys {
-    return new PianoKeys(this.rowHeight, this.camera);
+    return new PianoKeys(this.rowHeight);
   }
 
-  build(camera: THREE.OrthographicCamera | null = this.camera): THREE.Group {
-    this.camera = camera;
-    const config = this.buildConfig();
+  build(): THREE.Group {
+    this.dispose();
+    if (!this.geometry) {
+      this.geometry = new THREE.PlaneGeometry(1, 1);
+      this.whiteMaterial = createShader('#e8e8ec', '#b0b0b0');
+      this.blackMaterial = createShader('#111111', '#555555');
+      this.whiteMatrices = [];
+      this.blackMatrices = [];
+      const object = new THREE.Object3D();
+
+      for (let pitch = 0; pitch < 128; pitch++) {
+        const rect = getKeyRect(pitch, this.rowHeight);
+        object.position.set(
+          rect.x + rect.width / 2,
+          rect.y + rect.height / 2,
+          rect.z,
+        );
+        object.scale.set(rect.width, rect.height, 1);
+        object.updateMatrix();
+
+        (rect.isBlack ? this.blackMatrices : this.whiteMatrices).push(
+          object.matrix.clone(),
+        );
+      }
+    }
 
     this.group.clear();
 
     const whiteInstance = new THREE.InstancedMesh(
-      config.geometry,
-      config.white.material,
-      config.whiteMatrices.length,
+      this.geometry!,
+      this.whiteMaterial!,
+      this.whiteMatrices.length,
     );
     const blackInstance = new THREE.InstancedMesh(
-      config.geometry,
-      config.black.material,
-      config.blackMatrices.length,
+      this.geometry!,
+      this.blackMaterial!,
+      this.blackMatrices.length,
     );
 
-    config.whiteMatrices.forEach((matrix, index) => {
+    this.whiteMatrices.forEach((matrix, index) => {
       whiteInstance.setMatrixAt(index, matrix);
     });
-    config.blackMatrices.forEach((matrix, index) => {
+    this.blackMatrices.forEach((matrix, index) => {
       blackInstance.setMatrixAt(index, matrix);
     });
 
@@ -65,89 +84,26 @@ export class PianoKeys extends Component {
     blackInstance.instanceMatrix.needsUpdate = true;
 
     this.group.add(whiteInstance, blackInstance);
-    this.alignToCamera(camera);
     return this.group;
   }
 
-  alignToCamera(camera: THREE.OrthographicCamera | null = this.camera): void {
-    if (camera) {
-      alignToCamera(this.group, camera);
+  align(): void {
+    const camera = getComponentCamera(this);
+    if (!(camera instanceof THREE.OrthographicCamera)) {
+      throw new Error('PianoKeys requires an orthographic camera.');
     }
-  }
-
-  getConfig() {
-    const config = this.buildConfig();
-    return config;
+    this.group.position.set(camera.position.x + camera.left, 0, 0);
   }
 
   override dispose(): void {
+    this.geometry?.dispose();
+    this.whiteMaterial?.dispose();
+    this.blackMaterial?.dispose();
+    this.geometry = null;
+    this.whiteMaterial = null;
+    this.blackMaterial = null;
+    this.whiteMatrices = [];
+    this.blackMatrices = [];
     super.dispose();
-  }
-
-  static disposeConfig(rowHeight?: number): void {
-    if (rowHeight !== undefined) {
-      PianoKeys.disposeConfigEntry(rowHeight);
-      return;
-    }
-
-    for (const height of [...PianoKeys.configs.keys()]) {
-      PianoKeys.disposeConfigEntry(height);
-    }
-  }
-
-  private static disposeConfigEntry(rowHeight: number): void {
-    const config = PianoKeys.configs.get(rowHeight);
-    if (!config) {
-      return;
-    }
-    config.geometry.dispose();
-    config.white.material.dispose();
-    config.black.material.dispose();
-    PianoKeys.configs.delete(rowHeight);
-  }
-
-  private buildConfig(): PianoKeyConfig {
-    const existing = PianoKeys.configs.get(this.rowHeight);
-    if (existing) {
-      return existing;
-    }
-
-    const geometry = new THREE.PlaneGeometry(1, 1);
-    const white: KeyConfig = {
-      geometry,
-      material: createShader('#e8e8ec', '#b0b0b0'),
-    };
-    const black: KeyConfig = {
-      geometry,
-      material: createShader('#111111', '#555555'),
-    };
-    const whiteMatrices: THREE.Matrix4[] = [];
-    const blackMatrices: THREE.Matrix4[] = [];
-    const object = new THREE.Object3D();
-
-    for (let pitch = 0; pitch < 128; pitch++) {
-      const rect = getKeyRect(pitch, this.rowHeight);
-      object.position.set(
-        rect.x + rect.width / 2,
-        rect.y + rect.height / 2,
-        rect.z,
-      );
-      object.scale.set(rect.width, rect.height, 1);
-      object.updateMatrix();
-
-      (rect.isBlack ? blackMatrices : whiteMatrices).push(
-        object.matrix.clone(),
-      );
-    }
-
-    const config = {
-      geometry,
-      white,
-      black,
-      whiteMatrices,
-      blackMatrices,
-    };
-    PianoKeys.configs.set(this.rowHeight, config);
-    return config;
   }
 }

@@ -6,6 +6,7 @@ import {
   WebGLRenderer,
 } from 'three';
 
+import { Component, clearComponentOwner, setComponentOwner } from './component';
 import { ViewInput } from './input';
 import { World, useWorld } from './world';
 
@@ -25,6 +26,7 @@ export abstract class View implements Disposable {
   protected isPerspective: boolean;
   protected perspectiveCamera: PerspectiveCamera;
   protected orthoCamera: OrthographicCamera;
+  protected readonly components = new Map<string, Component>();
 
   protected midi: Midi | null;
   protected trackId: string | null;
@@ -76,6 +78,9 @@ export abstract class View implements Disposable {
   }
 
   [Symbol.dispose]() {
+    for (const name of [...this.components.keys()]) {
+      this.removeComponent(name);
+    }
     this.detachTarget();
     this.input[Symbol.dispose]();
     const scene = this.world.getScene(this.id);
@@ -88,6 +93,52 @@ export abstract class View implements Disposable {
   abstract clone(): View;
 
   abstract onUpdate(): void;
+
+  protected createComponent<T extends Component, TArgs extends unknown[]>(
+    name: string,
+    ComponentConstructor: new (...args: TArgs) => T,
+    ...args: TArgs
+  ): T {
+    const existing = this.components.get(name);
+    if (existing) {
+      if (!(existing instanceof ComponentConstructor)) {
+        throw new Error(
+          `Component "${name}" is already registered with a different type.`,
+        );
+      }
+      return existing;
+    }
+
+    const component = new ComponentConstructor(...args);
+    setComponentOwner(component, this);
+    this.components.set(name, component);
+    this.scene.add(component.group);
+
+    try {
+      component.update();
+    } catch (error) {
+      this.removeComponent(name);
+      throw error;
+    }
+
+    return component;
+  }
+
+  protected removeComponent(name: string): boolean {
+    const component = this.components.get(name);
+    if (!component) {
+      return false;
+    }
+
+    this.components.delete(name);
+    this.scene.remove(component.group);
+    try {
+      component.dispose();
+    } finally {
+      clearComponentOwner(component);
+    }
+    return true;
+  }
 
   onRender() {
     if (this.renderer) {
