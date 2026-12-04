@@ -52,4 +52,9 @@ export abstract class Component implements Disposable {
       this.needsRebuild = false;
     }
   }
+
+  protected abstract createShader(
+    fill?: THREE.ColorRepresentation,
+    border?: THREE.ColorRepresentation,
+  ): THREE.ShaderMaterial;
 }

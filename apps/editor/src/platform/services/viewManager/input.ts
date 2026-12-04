@@ -9,6 +9,7 @@ export class ViewInput implements Disposable {
   private readonly internalBindings: Record<DomHandlerName, InternalHandler>;
   private readonly listenerBindings: Map<string, EventListener> = new Map();
   private externalBindings: Record<DomHandlerName, ExternalHandler[]>;
+  private activePointerId: number | null = null;
 
   mouseButton: number = -1;
   lastMousePosition: THREE.Vector2 = new THREE.Vector2();
@@ -85,6 +86,12 @@ export class ViewInput implements Disposable {
       return;
     }
     if (this.target) {
+      if (
+        this.activePointerId !== null &&
+        this.target.hasPointerCapture?.(this.activePointerId)
+      ) {
+        this.target.releasePointerCapture(this.activePointerId);
+      }
       Object.entries(this.internalBindings).forEach(([eventName]) => {
         const listener = this.listenerBindings.get(eventName);
         if (listener) {
@@ -93,6 +100,9 @@ export class ViewInput implements Disposable {
       });
       this.listenerBindings.clear();
     }
+    this.activePointerId = null;
+    this.mouseButton = -1;
+    this.mouseDelta.set(0, 0);
     this.target = target;
     if (this.target) {
       Object.entries(this.internalBindings).forEach(([eventName, handler]) => {
@@ -146,14 +156,42 @@ export class ViewInput implements Disposable {
   _onMouseOver(_event: MouseEvent) {}
   _onMouseOut(_event: MouseEvent) {}
   _onContextMenu(_event: MouseEvent) {}
-  _onPointerDown(_event: PointerEvent) {}
-  _onPointerUp(_event: PointerEvent) {}
-  _onPointerMove(_event: PointerEvent) {}
+  _onPointerDown(event: PointerEvent) {
+    this.activePointerId = event.pointerId;
+    this.mouseButton = event.button;
+    this.lastMousePosition.set(event.clientX, event.clientY);
+    this.target?.setPointerCapture?.(event.pointerId);
+  }
+  _onPointerUp(event: PointerEvent) {
+    if (this.activePointerId === event.pointerId) {
+      if (this.target?.hasPointerCapture?.(event.pointerId)) {
+        this.target.releasePointerCapture(event.pointerId);
+      }
+      this.activePointerId = null;
+      this.mouseButton = -1;
+    }
+  }
+  _onPointerMove(event: PointerEvent) {
+    if (this.activePointerId !== event.pointerId) {
+      return;
+    }
+
+    this.mouseDelta.set(
+      event.clientX - this.lastMousePosition.x,
+      event.clientY - this.lastMousePosition.y,
+    );
+    this.lastMousePosition.set(event.clientX, event.clientY);
+  }
   _onPointerEnter(_event: PointerEvent) {}
   _onPointerLeave(_event: PointerEvent) {}
   _onPointerOver(_event: PointerEvent) {}
   _onPointerOut(_event: PointerEvent) {}
-  _onPointerCancel(_event: PointerEvent) {}
+  _onPointerCancel(event: PointerEvent) {
+    if (this.activePointerId === event.pointerId) {
+      this.activePointerId = null;
+      this.mouseButton = -1;
+    }
+  }
   _onWheel(_event: WheelEvent) {}
   _onKeyDown(_event: KeyboardEvent) {}
   _onKeyUp(_event: KeyboardEvent) {}

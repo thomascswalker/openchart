@@ -1,0 +1,3 @@
+const KEYBOARD_WIDTH = 80;
+
+export { KEYBOARD_WIDTH };

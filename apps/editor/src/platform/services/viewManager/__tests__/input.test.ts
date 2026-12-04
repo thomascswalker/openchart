@@ -5,11 +5,24 @@ import { ViewInput } from '../input';
 function createTarget() {
   const addEventListener = vi.fn();
   const removeEventListener = vi.fn();
+  const setPointerCapture = vi.fn();
+  const releasePointerCapture = vi.fn();
+  const hasPointerCapture = vi.fn().mockReturnValue(true);
   const target = {
     addEventListener,
     removeEventListener,
+    setPointerCapture,
+    releasePointerCapture,
+    hasPointerCapture,
   } as unknown as HTMLDivElement;
-  return { target, addEventListener, removeEventListener };
+  return {
+    target,
+    addEventListener,
+    removeEventListener,
+    setPointerCapture,
+    releasePointerCapture,
+    hasPointerCapture,
+  };
 }
 
 describe('ViewInput', () => {
@@ -62,6 +75,57 @@ describe('ViewInput', () => {
     expect(newTarget.addEventListener).toHaveBeenCalledTimes(
       oldTarget.addEventListener.mock.calls.length,
     );
+  });
+
+  it('tracks captured pointer movement until the pointer is released', () => {
+    const input = new ViewInput();
+    const {
+      target,
+      addEventListener,
+      setPointerCapture,
+      releasePointerCapture,
+    } = createTarget();
+    input.setTarget(target);
+
+    const dispatchPointerEvent = (
+      type: 'pointerdown' | 'pointermove' | 'pointerup',
+      values: Record<string, number>,
+    ) => {
+      const binding = addEventListener.mock.calls.find(
+        ([eventName]) => eventName === type,
+      );
+      const event = new Event(type);
+      Object.entries(values).forEach(([name, value]) => {
+        Object.defineProperty(event, name, { value });
+      });
+      (binding?.[1] as EventListener)(event);
+    };
+
+    dispatchPointerEvent('pointerdown', {
+      pointerId: 7,
+      button: 1,
+      clientX: 100,
+      clientY: 80,
+    });
+    dispatchPointerEvent('pointermove', {
+      pointerId: 7,
+      clientX: 125,
+      clientY: 60,
+    });
+
+    expect(setPointerCapture).toHaveBeenCalledWith(7);
+    expect(input.mouseDelta.toArray()).toEqual([25, -20]);
+
+    dispatchPointerEvent('pointerup', { pointerId: 7, button: 1 });
+    dispatchPointerEvent('pointermove', {
+      pointerId: 7,
+      clientX: 150,
+      clientY: 40,
+    });
+
+    expect(releasePointerCapture).toHaveBeenCalledWith(7);
+    expect(input.mouseButton).toBe(-1);
+    expect(input.mouseDelta.toArray()).toEqual([25, -20]);
   });
 
   it('dispatches mapped DOM events to matching ViewInput methods', () => {

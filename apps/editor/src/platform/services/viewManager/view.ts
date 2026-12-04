@@ -71,7 +71,9 @@ export abstract class View implements Disposable, IFrameTarget {
       10,
     );
     this.renderer =
-      typeof document === 'undefined' ? null : new WebGLRenderer();
+      typeof document === 'undefined'
+        ? null
+        : new WebGLRenderer({ antialias: true });
 
     this.midi = midi ?? null;
     this.trackId = trackId ?? null;
@@ -81,6 +83,16 @@ export abstract class View implements Disposable, IFrameTarget {
     this.input.bind('mousedown', (e) => this.onMouseDown(e as MouseEvent));
     this.input.bind('mousemove', (e) => this.onMouseMove(e as MouseEvent));
     this.input.bind('mouseup', (e) => this.onMouseUp(e as MouseEvent));
+    this.input.bind('pointerdown', (e) =>
+      this.onPointerDown(e as PointerEvent),
+    );
+    this.input.bind('pointermove', (e) =>
+      this.onPointerMove(e as PointerEvent),
+    );
+    this.input.bind('pointerup', (e) => this.onPointerUp(e as PointerEvent));
+    this.input.bind('pointercancel', (e) =>
+      this.onPointerCancel(e as PointerEvent),
+    );
     this.input.bind('dblclick', (e) => this.onDoubleClick(e as MouseEvent));
     this.input.bind('wheel', (e) => this.onWheel(e as WheelEvent));
   }
@@ -147,6 +159,18 @@ export abstract class View implements Disposable, IFrameTarget {
   protected onMouseUp(event: MouseEvent): void {
     void event;
   }
+  protected onPointerDown(event: PointerEvent): void {
+    void event;
+  }
+  protected onPointerMove(event: PointerEvent): void {
+    void event;
+  }
+  protected onPointerUp(event: PointerEvent): void {
+    void event;
+  }
+  protected onPointerCancel(event: PointerEvent): void {
+    void event;
+  }
   protected onDoubleClick(event: MouseEvent): void {
     void event;
   }
@@ -154,14 +178,14 @@ export abstract class View implements Disposable, IFrameTarget {
     void event;
   }
 
-  protected createComponent<T extends Component, TArgs extends unknown[]>(
-    name: string,
-    ComponentConstructor: new (...args: TArgs) => T,
+  protected createComponent<TArgs extends unknown[], T extends Component>(
+    ComponentClass: (new (...args: TArgs) => T) & { readonly id: string },
     ...args: TArgs
   ): T {
+    const name = ComponentClass.id;
     const existing = this.components.get(name);
     if (existing) {
-      if (!(existing instanceof ComponentConstructor)) {
+      if (!(existing instanceof ComponentClass)) {
         throw new Error(
           `Component "${name}" is already registered with a different type.`,
         );
@@ -169,10 +193,11 @@ export abstract class View implements Disposable, IFrameTarget {
       return existing;
     }
 
-    const component = new ComponentConstructor(...args);
+    const component = new ComponentClass(...args);
     setComponentOwner(component, this);
     this.components.set(name, component);
     this.scene.add(component.group);
+    component.group.name = name;
 
     try {
       component.update();

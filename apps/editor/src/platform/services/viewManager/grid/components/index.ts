@@ -1,1 +1,2 @@
-export * from './PianoKeys/component';
+export * from './Keyboard/component';
+export * from './Grid/component';
