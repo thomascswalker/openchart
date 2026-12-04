@@ -35,6 +35,7 @@ export class GridView extends View {
     this.camera.zoom = this.zoom;
     this.camera.position.y = this.offset.y;
     this.camera.updateProjectionMatrix();
+    this.pianoKeys.align();
   }
 
   override onResize(width: number, height: number): void {
@@ -49,7 +50,7 @@ export class GridView extends View {
     );
     cloned.offset = new THREE.Vector2(this.offset.x, this.offset.y);
     cloned.orthoCamera.copy(this.orthoCamera);
-    cloned.pianoKeys.align();
+    cloned.zoom = this.zoom;
     cloned.setOffset(cloned.offset);
     return cloned;
   }
@@ -60,6 +61,7 @@ export class GridView extends View {
     if (event.ctrlKey) {
       this.zoom *= 1 - event.deltaY * 0.001;
       this.zoom = clamp(this.zoom, 0.1, 10);
+      this.invalidate();
       return;
     }
     const newY = clamp(this.offset.y + event.deltaY, 0, 500);
@@ -68,6 +70,7 @@ export class GridView extends View {
 
   setOffset(offset: THREE.Vector2): void {
     this.offset.copy(offset);
+    this.invalidate();
   }
 
   setOffsetX(x: number): void {

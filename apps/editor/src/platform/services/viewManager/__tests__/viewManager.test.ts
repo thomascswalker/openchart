@@ -82,6 +82,24 @@ describe('ViewManagerService', () => {
     expect(view.getOffset().y).toBe(25);
   });
 
+  it('keeps piano keys at the left edge of the camera after zoom and scroll', () => {
+    const view = new GridView();
+    view.onResize(800, 600);
+    view.setOffsetY(120);
+    (view as unknown as { zoom: number }).zoom = 2;
+    view.onUpdate();
+
+    const keys = (
+      view as unknown as { components: Map<string, Component> }
+    ).components.get('pianoKeys')!;
+
+    expect(view.camera.position.y).toBe(120);
+    expect(keys.group.position.x).toBe(
+      view.camera.position.x + view.camera.left / 2,
+    );
+    expect(keys.group.position.y).toBe(0);
+  });
+
   it('does not add duplicate key groups on repeated grid resize', () => {
     const view = new GridView();
     view.onResize(640, 480);

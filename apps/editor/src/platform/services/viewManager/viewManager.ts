@@ -19,10 +19,6 @@ export class ViewManagerService extends StatefulService<ViewManagerSnapshot> {
     this.reset();
   }
 
-  public init(): void {
-    this.projectService.data;
-  }
-
   public override reset(): void {
     for (const view of this.views ?? []) {
       view[Symbol.dispose]();

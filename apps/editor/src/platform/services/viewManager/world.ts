@@ -30,6 +30,6 @@ export class World {
 }
 
 const _World = new World();
-export const useWorld = () => {
+export const getWorld = () => {
   return _World;
 };

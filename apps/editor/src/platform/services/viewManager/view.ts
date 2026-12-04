@@ -8,17 +8,24 @@ import {
 
 import { Component, clearComponentOwner, setComponentOwner } from './component';
 import { ViewInput } from './input';
-import { World, useWorld } from './world';
+import {
+  type FrameContext,
+  FrameScheduler,
+  type IFrameTarget,
+  getFrameScheduler,
+} from './scheduler';
+import { World, getWorld } from './world';
 
 export enum ViewType {
   Lane,
   Grid,
 }
 
-export abstract class View implements Disposable {
+export abstract class View implements Disposable, IFrameTarget {
   private static nextId = 1;
 
   private readonly id: number;
+  protected scheduler: FrameScheduler;
   protected world: World;
   protected renderer: WebGLRenderer | null;
   protected scene: Scene;
@@ -39,7 +46,8 @@ export abstract class View implements Disposable {
     trackId?: string,
   ) {
     this.id = View.nextId++;
-    this.world = useWorld();
+    this.scheduler = getFrameScheduler();
+    this.world = getWorld();
     this.scene = this.world.addScene(this.id);
 
     this.viewType = viewType;
@@ -92,7 +100,59 @@ export abstract class View implements Disposable {
 
   abstract clone(): View;
 
-  abstract onUpdate(): void;
+  abstract onUpdate(frame: FrameContext): void;
+
+  render(frame: FrameContext): void {
+    this.onUpdate(frame);
+    this.onRender();
+  }
+
+  invalidate(): void {
+    this.scheduler.invalidate(this);
+  }
+
+  onRender() {
+    if (this.renderer) {
+      const camera = this.isPerspective
+        ? this.perspectiveCamera
+        : this.orthoCamera;
+      this.renderer.render(this.scene, camera);
+    }
+  }
+
+  onResize(width: number, height: number) {
+    if (this.isPerspective) {
+      this.perspectiveCamera.aspect = width / height;
+      this.perspectiveCamera.updateProjectionMatrix();
+    } else {
+      this.orthoCamera.left = width / -2;
+      this.orthoCamera.right = width / 2;
+      this.orthoCamera.top = height / 2;
+      this.orthoCamera.bottom = height / -2;
+      this.orthoCamera.updateProjectionMatrix();
+    }
+    this.renderer?.setSize(width, height);
+    this.invalidate();
+  }
+
+  protected onClick(event: MouseEvent): void {
+    void event;
+  }
+  protected onMouseDown(event: MouseEvent): void {
+    void event;
+  }
+  protected onMouseMove(event: MouseEvent): void {
+    void event;
+  }
+  protected onMouseUp(event: MouseEvent): void {
+    void event;
+  }
+  protected onDoubleClick(event: MouseEvent): void {
+    void event;
+  }
+  protected onWheel(event: WheelEvent): void {
+    void event;
+  }
 
   protected createComponent<T extends Component, TArgs extends unknown[]>(
     name: string,
@@ -138,48 +198,6 @@ export abstract class View implements Disposable {
       clearComponentOwner(component);
     }
     return true;
-  }
-
-  onRender() {
-    if (this.renderer) {
-      this.renderer.render(
-        this.scene,
-        this.isPerspective ? this.perspectiveCamera : this.orthoCamera,
-      );
-    }
-  }
-
-  onResize(width: number, height: number) {
-    if (this.isPerspective) {
-      this.perspectiveCamera.aspect = width / height;
-      this.perspectiveCamera.updateProjectionMatrix();
-    } else {
-      this.orthoCamera.left = width / -2;
-      this.orthoCamera.right = width / 2;
-      this.orthoCamera.top = height / 2;
-      this.orthoCamera.bottom = height / -2;
-      this.orthoCamera.updateProjectionMatrix();
-    }
-    this.renderer?.setSize(width, height);
-  }
-
-  protected onClick(event: MouseEvent): void {
-    void event;
-  }
-  protected onMouseDown(event: MouseEvent): void {
-    void event;
-  }
-  protected onMouseMove(event: MouseEvent): void {
-    void event;
-  }
-  protected onMouseUp(event: MouseEvent): void {
-    void event;
-  }
-  protected onDoubleClick(event: MouseEvent): void {
-    void event;
-  }
-  protected onWheel(event: WheelEvent): void {
-    void event;
   }
 
   getType(): ViewType {

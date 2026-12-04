@@ -92,7 +92,12 @@ export class PianoKeys extends Component {
     if (!(camera instanceof THREE.OrthographicCamera)) {
       throw new Error('PianoKeys requires an orthographic camera.');
     }
-    this.group.position.set(camera.position.x + camera.left, 0, 0);
+    // Vertical position is driven by the camera's offset.y, so keys stay at y=0.
+    this.group.position.set(
+      camera.position.x + camera.left / camera.zoom,
+      0,
+      0,
+    );
   }
 
   override dispose(): void {
